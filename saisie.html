@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saisie d’une partie – Les Amis Croquet DLC</title>
+<style>
+:root{--fond:#F5F7F2;--encre:#1E2A23;--vert:#2B5E45;--vert2:#1F4533;--ligne:#C9D3C6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header{background:var(--vert2);color:#fff;padding:18px 16px}
+h1{margin:0;font:700 1.5rem Georgia,serif}
+main{max-width:520px;margin:auto;padding:16px}
+label{display:block;font-weight:600;margin:14px 0 4px}
+select,input{width:100%;padding:10px;font:inherit;border:1px solid var(--ligne);border-radius:6px;background:#fff}
+:focus-visible{outline:3px solid #E0A800;outline-offset:2px}
+.duo{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:end}
+button{margin-top:20px;width:100%;padding:12px;font:700 1rem "Segoe UI",system-ui,sans-serif;background:var(--vert);color:#fff;border:0;border-radius:6px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+#autre{margin-top:20px;padding:14px;background:#fff;border:1px solid var(--ligne);border-radius:6px}
+#autre button{width:auto;margin:0 10px 0 0;padding:10px 20px}
+#autre a{display:inline-block;margin:8px 14px 0 0}
+#msg{margin-top:16px;padding:12px;border-radius:6px;display:none}
+#msg.ok{display:block;background:#DDEFD9;border:1px solid #8CBF86}
+#msg.ko{display:block;background:#F8DDD7;border:1px solid #D98C7C}
+a{color:var(--vert2)}
+</style>
+</head>
+<body>
+<header><h1>Saisir une partie</h1></header>
+<main>
+<p>Le gagnant a <b id="gag">34</b> points. Choisis le groupe, les deux équipes, puis entre les pointages.</p>
+<form id="f" novalidate>
+  <label for="g">Groupe</label><select id="g" required></select>
+  <label for="a">Première équipe</label>
+  <div class="duo"><select id="a" required></select><input id="pa" type="number" min="0" inputmode="numeric" placeholder="Points" aria-label="Points de la première équipe" required></div>
+  <label for="b">Deuxième équipe</label>
+  <div class="duo"><select id="b" required></select><input id="pb" type="number" min="0" inputmode="numeric" placeholder="Points" aria-label="Points de la deuxième équipe" required></div>
+  <label for="ini">Vos initiales</label><input id="ini" type="text" maxlength="6" autocomplete="off" required>
+  <label for="nip">NIP</label><input id="nip" type="password" inputmode="numeric" autocomplete="off" required>
+  <button id="ok" type="submit" disabled>Enregistrer la partie</button>
+</form>
+<div id="msg" role="status"></div>
+<div id="autre" hidden>
+  <p><b>Voulez-vous saisir une autre partie ?</b></p>
+  <button id="oui" type="button">Oui</button><a href="index.html">Non, retour à l’accueil</a>
+  <a id="cla" href="index.html#classement" hidden>Voir le classement</a>
+</div>
+<p><a href="index.html">Retour à l’accueil</a></p>
+</main>
+<script src="config.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const p2 = n => String(n).padStart(2, "0");
+let D = null;
+
+function dire(texte, ok) { const m = $("#msg"); m.className = ok ? "ok" : "ko"; m.textContent = texte; }
+
+function listeÉquipes(sel, g) {
+  const eq = D.equipes.filter(e => e.groupe === g && e.actif).sort((x, y) => x.no - y.no);
+  sel.innerHTML = '<option value="">Choisir…</option>' + eq.map(e => `<option value="${e.no}">${p2(e.no)} – ${esc(e.nom)}</option>`).join("");
+}
+
+function groupeChoisi() { listeÉquipes($("#a"), +$("#g").value); listeÉquipes($("#b"), +$("#g").value); }
+
+fetch(CONFIG.API).then(r => r.json()).then(d => {
+  if (d.erreur) throw new Error(d.erreur);
+  D = d; $("#gag").textContent = d.pointsGagnant; $("#cla").hidden = !d.afficherClassement;
+  const gs = [...new Set(d.equipes.filter(e => e.actif).map(e => e.groupe))].sort((a, b) => a - b);
+  $("#g").innerHTML = gs.map(g => `<option value="${g}">Groupe ${g}</option>`).join("");
+  groupeChoisi(); $("#ok").disabled = false;
+}).catch(() => dire("Le formulaire n’est pas disponible pour le moment. Réessaie dans quelques minutes.", false));
+
+$("#g").onchange = groupeChoisi;
+
+$("#f").onsubmit = async e => {
+  e.preventDefault();
+  const d = { groupe: $("#g").value, equipeA: $("#a").value, pointsA: $("#pa").value, equipeB: $("#b").value, pointsB: $("#pb").value, initiales: $("#ini").value.trim(), nip: $("#nip").value.trim() };
+  if (!d.equipeA || !d.equipeB || d.pointsA === "" || d.pointsB === "") { dire("Choisis les deux équipes et entre les deux pointages.", false); return; }
+  if (d.initiales.length < 2) { dire("Entre tes initiales (2 caractères minimum).", false); return; }
+  if (!d.nip) { dire("Entre le NIP.", false); return; }
+  const bouton = $("#ok"); bouton.disabled = true; bouton.textContent = "Enregistrement…";
+  try {
+    const r = await fetch(CONFIG.API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(d) });
+    const rep = await r.json();
+    dire(rep.message, rep.ok);
+    if (rep.ok) { $("#f").hidden = true; $("#autre").hidden = false; }
+  } catch (err) {
+    dire("L’envoi a échoué. Vérifie ta connexion, puis réessaie. Avant de saisir de nouveau, consulte les résultats : la partie est peut-être déjà enregistrée.", false);
+  }
+  bouton.disabled = false; bouton.textContent = "Enregistrer la partie";
+};
+$("#oui").onclick = () => {
+  ["a", "b", "pa", "pb"].forEach(i => $("#" + i).value = "");
+  $("#msg").className = ""; $("#autre").hidden = true; $("#f").hidden = false; $("#a").focus();
+};
+</script>
+</body>
+</html>
