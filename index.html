@@ -37,9 +37,9 @@ th.v .t{position:absolute;z-index:2;bottom:6px;transform-origin:0 100%;transform
 <nav>
   <button id="b-res" class="actif">Consulter les résultats</button>
   <button id="b-cla" hidden>Classement</button>
-  <a id="b-doc" href="#" target="_blank" rel="noopener">Documentation utilisateurs</a>
-  <a href="saisie.html">Saisie</a>
-  <button id="b-imp">Imprimer</button>
+  <a id="b-doc" href="#" target="_blank" rel="noopener" hidden>Documentation utilisateurs</a>
+  <a id="b-sai" href="saisie.html" hidden>Saisie</a>
+  <button id="b-imp" hidden>Imprimer</button>
 </nav>
 <div id="imprimer" role="region" aria-label="Impression"></div>
 <main id="vue"><p class="msg">Chargement des données…</p></main>
@@ -64,6 +64,9 @@ function démarrer() {
   $("#titre").textContent = D.ligue || "Les Amis Croquet DLC";
   $("#sous").textContent = "Saison " + D.saison;
   $("#b-cla").hidden = !D.afficherClassement;
+  $("#b-doc").hidden = !D.afficherDocumentation;
+  $("#b-sai").hidden = !D.afficherSaisie;
+  $("#b-imp").hidden = !D.afficherImprimer;
   $("#b-res").onclick = () => vue("res");
   $("#b-cla").onclick = () => vue("cla");
   $("#b-imp").onclick = imprimer;
